@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "624190504924",
+    "project_id": "segrobin-saarthi-ctrlohm",
+    "storage_bucket": "segrobin-saarthi-ctrlohm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:624190504924:android:2e4a9df20f17ae5d7f9919",
+        "android_client_info": {
+          "package_name": "com.ctrlohm.segrobin_saarthi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8MILd8Fp87DJsf-kfHsoNrTs4WNdtIw8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
