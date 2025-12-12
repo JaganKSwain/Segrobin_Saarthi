@@ -11,11 +11,16 @@ class MqttService {
   final FirestoreService _firestoreService;
   late MqttServerClient client;
 
-  // Hardcoded for demo, ideally configurable
-  final String broker = 'broker.hivemq.com';
-  final int port = 1883;
-  final String deviceId = 'device_001'; // Example Device ID
-  final String clientId = 'segrobin_app_client';
+  // HiveMQ Cloud configuration
+  final String broker =
+      'f7560ba925b44aefa8ab6e85a541709b.s1.eu.hivemq.cloud'; // e.g. cluster-id.s1.eu.hivemq.cloud
+  final int port = 8883;
+  final String username = 'segrobin';
+  final String password = 'Poiuy@2005trewq';
+
+  final String deviceId = 'segrobin'; // User specified client/device ID
+  final String clientId =
+      'segrobin_app_client_${DateTime.now().millisecondsSinceEpoch}'; // Unique ID for the app
 
   // Callback for manual segregation requests
   Function(ManualSegregationRequest)? onManualSegregationRequest;
@@ -23,15 +28,20 @@ class MqttService {
   MqttService(this._firestoreService);
 
   Future<void> connect() async {
-    client = MqttServerClient(broker, clientId);
-    client.logging(on: false);
+    client = MqttServerClient.withPort(broker, clientId, port);
+    client.logging(on: true);
     client.keepAlivePeriod = 20;
     client.onDisconnected = _onDisconnected;
     client.onConnected = _onConnected;
     client.onSubscribed = _onSubscribed;
 
+    // HiveMQ Cloud requires a secure connection
+    client.secure = true;
+    client.securityContext = SecurityContext.defaultContext;
+
     final connMess = MqttConnectMessage()
         .withClientIdentifier(clientId)
+        .authenticateAs(username, password) // Authentication required
         .withWillTopic('willtopic')
         .withWillMessage('My Will message')
         .startClean()
@@ -53,6 +63,11 @@ class MqttService {
         print('MQTT: Socket exception - $e');
       }
       client.disconnect();
+    } catch (e) {
+      if (kDebugMode) {
+        print('MQTT: Generic exception - $e');
+      }
+      client.disconnect();
     }
 
     if (client.connectionStatus!.state == MqttConnectionState.connected) {
@@ -71,11 +86,17 @@ class MqttService {
   }
 
   void _subscribeToTopics() {
-    final fillLevelTopic = 'segrobin/$deviceId/fill_levels';
-    final weightTopic = 'segrobin/$deviceId/weight';
-    final manualSegregationTopic = 'segrobin/$deviceId/manual_segregation';
+    // User specified topics: segrobin/fill_level, segrobin/status
+    // Assuming hierarchy: segrobin/fill_level, segrobin/status
+    // Also keeping weight and manual segregation for full functionality
+
+    const fillLevelTopic = 'segrobin/fill_level';
+    const statusTopic = 'segrobin/status'; // Maybe this contains weight?
+    const weightTopic = 'segrobin/weight'; // Adding just in case
+    const manualSegregationTopic = 'segrobin/manual_segregation';
 
     client.subscribe(fillLevelTopic, MqttQos.atMostOnce);
+    client.subscribe(statusTopic, MqttQos.atMostOnce);
     client.subscribe(weightTopic, MqttQos.atMostOnce);
     client.subscribe(manualSegregationTopic, MqttQos.atMostOnce);
   }
@@ -99,8 +120,15 @@ class MqttService {
     try {
       final data = jsonDecode(payload);
 
-      if (topic.endsWith('/fill_levels')) {
+      if (topic.endsWith('/fill_level')) {
         _updateBinLevels(data);
+      } else if (topic.endsWith('/status')) {
+        // Assuming status might contain weight or other info
+        // If status is just "online", we ignore.
+        // If it has weight:
+        if (data.containsKey('recyclable_weight')) {
+          _updateWeight(data);
+        }
       } else if (topic.endsWith('/weight')) {
         _updateWeight(data);
       } else if (topic.endsWith('/manual_segregation')) {
@@ -115,7 +143,7 @@ class MqttService {
 
   void _updateBinLevels(Map<String, dynamic> data) {
     // Expected: { "organic": 65, "recyclable": 40, "hazardous": 85, "timestamp": "..." }
-    final timestamp = DateTime.now(); // Use current time or parse from payload
+    final timestamp = DateTime.now();
 
     final bins = ['organic', 'recyclable', 'hazardous'];
     for (var binId in bins) {
@@ -156,7 +184,7 @@ class MqttService {
   }
 
   void publishManualDecision(String decision) {
-    final topic = 'segrobin/$deviceId/manual_decision';
+    const topic = 'segrobin/manual_decision';
     final builder = MqttClientPayloadBuilder();
     builder.addString(jsonEncode({'decision': decision}));
     client.publishMessage(topic, MqttQos.exactlyOnce, builder.payload!);

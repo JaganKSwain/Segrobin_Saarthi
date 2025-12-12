@@ -12,6 +12,9 @@ import 'controllers/incentive_controller.dart';
 import 'controllers/manual_segregation_controller.dart';
 import 'services/mqtt_service.dart';
 import 'services/firestore_service.dart';
+import 'services/auth_service.dart';
+import 'services/waste_data_service.dart';
+import 'screens/auth/auth_wrapper.dart';
 
 import 'firebase_options.dart';
 
@@ -57,6 +60,12 @@ class SegroBinApp extends StatelessWidget {
       providers: [
         Provider<FirestoreService>(
           create: (_) => firestoreService ?? FirestoreService(),
+        ),
+        Provider<AuthService>(
+          create: (_) => AuthService(),
+        ),
+        Provider<WasteDataService>(
+          create: (_) => WasteDataService(),
         ),
         if (mqttService != null)
           Provider<MqttService>.value(value: mqttService!)
@@ -105,7 +114,7 @@ class SegroBinApp extends StatelessWidget {
                   GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme),
             ),
             themeMode: ThemeMode.system,
-            home: const MainNavigation(),
+            home: const AuthWrapper(),
           );
         },
       ),
